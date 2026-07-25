@@ -1,0 +1,19 @@
+node_modules
+dist
+build
+.expo
+.expo-shared
+*.local
+.env
+.env.local
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store

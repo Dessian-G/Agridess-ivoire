@@ -1,0 +1,8 @@
+{
+  "name": "agridess-ivoire",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
