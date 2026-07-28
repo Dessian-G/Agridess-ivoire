@@ -2,6 +2,7 @@ import type { Unit } from '@agridess/shared'
 import { getDb } from './db'
 import { compressImage } from './image-compression'
 import { uploadFile } from './uploads'
+import { refreshAccessToken } from './api'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000'
 
@@ -99,12 +100,25 @@ export async function getPendingPriceEntries(): Promise<PendingPriceEntry[]> {
 // par relevé. Si la photo d'un relevé n'a pas encore pu être envoyée à
 // Cloudinary, on synchronise quand même la donnée (la partie critique)
 // sans la photo plutôt que de tout bloquer.
+type SyncEntry = {
+  clientId: string
+  region: string
+  market: string
+  product: string
+  priceFcfa: number
+  unit: string
+  photoUrl: string | undefined
+  lat: number | undefined
+  lng: number | undefined
+  recordedAt: string
+}
+
 export async function drainPriceQueue(accessToken: string): Promise<void> {
   const db = await getDb()
   const queued = await getQueuedPrices()
   if (queued.length === 0) return
 
-  const batch = []
+  const batch: SyncEntry[] = []
   for (const item of queued) {
     let photoUrl = item.photo_url ?? undefined
     if (!photoUrl && item.local_photo_uri) {
@@ -129,12 +143,19 @@ export async function drainPriceQueue(accessToken: string): Promise<void> {
     })
   }
 
-  try {
-    const res = await fetch(`${API_URL}/api/v1/prices/sync`, {
+  const syncBatch = (token: string) =>
+    fetch(`${API_URL}/api/v1/prices/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(batch),
     })
+
+  try {
+    let res = await syncBatch(accessToken)
+    if (res.status === 401) {
+      const newToken = await refreshAccessToken()
+      if (newToken) res = await syncBatch(newToken)
+    }
     if (!res.ok) throw new Error(`Synchro échouée (${res.status})`)
 
     const clientIds = batch.map((b) => b.clientId)
