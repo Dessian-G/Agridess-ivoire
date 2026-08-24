@@ -10,8 +10,10 @@ type Props = {
 
 export function PhoneEntry({ onRequested }: Props) {
   const requestOtp = useAuthStore((s) => s.requestOtp)
+  const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle)
   const [phone, setPhone] = useState('+225')
   const [submitting, setSubmitting] = useState(false)
+  const [googleSubmitting, setGoogleSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit() {
@@ -24,6 +26,18 @@ export function PhoneEntry({ onRequested }: Props) {
       setError(err instanceof ApiError ? err.message : 'Connexion impossible — réessaie.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setGoogleSubmitting(true)
+    setError(null)
+    try {
+      await signInWithGoogle()
+    } catch (err) {
+      setError(err instanceof ApiError || err instanceof Error ? err.message : 'Connexion impossible — réessaie.')
+    } finally {
+      setGoogleSubmitting(false)
     }
   }
 
@@ -52,6 +66,24 @@ export function PhoneEntry({ onRequested }: Props) {
           <ActivityIndicator color="white" />
         ) : (
           <Text className="text-center text-base font-semibold text-white">Recevoir un code</Text>
+        )}
+      </Pressable>
+
+      <View className="flex-row items-center gap-3">
+        <View className="h-px flex-1 bg-slate-200" />
+        <Text className="text-sm text-slate-400">ou</Text>
+        <View className="h-px flex-1 bg-slate-200" />
+      </View>
+
+      <Pressable
+        onPress={() => void handleGoogleSignIn()}
+        disabled={googleSubmitting}
+        className="rounded-xl border border-slate-300 py-3 disabled:opacity-40"
+      >
+        {googleSubmitting ? (
+          <ActivityIndicator color="#15803D" />
+        ) : (
+          <Text className="text-center text-base font-semibold text-slate-700">Continuer avec Google</Text>
         )}
       </Pressable>
     </View>

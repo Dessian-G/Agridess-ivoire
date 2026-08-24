@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
-import { otpRequestSchema, otpVerifySchema } from '@agridess/shared'
+import { googleAuthSchema, otpRequestSchema, otpVerifySchema } from '@agridess/shared'
 import { OtpCode } from '../models/otp-code'
 import { User } from '../models/user'
 import { sendOtpSms } from '../lib/sms'
+import { verifyGoogleIdToken } from '../lib/google'
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../lib/jwt'
 import { serializeUser } from '../lib/dto'
 
@@ -64,6 +65,36 @@ authRouter.post('/otp/verify', async (req, res) => {
   let user = await User.findOne({ phone })
   if (!user) {
     user = await User.create({ phone })
+  }
+
+  const accessToken = signAccessToken(user._id.toString())
+  const refreshToken = signRefreshToken(user._id.toString())
+
+  res.json({ accessToken, refreshToken, user: serializeUser(user) })
+})
+
+// Connexion alternative au téléphone+OTP (§10 — ajoutée en complément, pas
+// en remplacement). Le mobile n'envoie que l'idToken obtenu via
+// GoogleSignin ; sub/email/name viennent uniquement du payload revérifié
+// par Google, jamais de champs fournis tels quels par le client.
+authRouter.post('/google', async (req, res) => {
+  const parsed = googleAuthSchema.safeParse(req.body)
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Requête invalide' })
+    return
+  }
+
+  let payload
+  try {
+    payload = await verifyGoogleIdToken(parsed.data.idToken)
+  } catch {
+    res.status(401).json({ error: 'Connexion Google impossible — réessaie.' })
+    return
+  }
+
+  let user = await User.findOne({ googleId: payload.sub })
+  if (!user) {
+    user = await User.create({ googleId: payload.sub, email: payload.email, fullName: payload.name })
   }
 
   const accessToken = signAccessToken(user._id.toString())

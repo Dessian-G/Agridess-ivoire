@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { CompleteProfile, User } from '@agridess/shared'
 import { apiFetch, setRefreshHandler } from '../lib/api'
 import { clearTokens, loadTokens, saveTokens } from '../lib/token-storage'
+import { signInWithGoogle as signInWithGoogleNative } from '../lib/google-signin'
 
 type AuthStatus = 'loading' | 'signed-out' | 'signed-in'
 
@@ -13,6 +14,7 @@ type AuthState = {
   hydrate: () => Promise<void>
   requestOtp: (phone: string) => Promise<void>
   verifyOtp: (phone: string, code: string) => Promise<void>
+  signInWithGoogle: () => Promise<void>
   completeProfile: (data: CompleteProfile) => Promise<void>
   logout: () => Promise<void>
 }
@@ -55,6 +57,23 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     const result = await apiFetch<{ accessToken: string; refreshToken: string; user: User }>(
       '/auth/otp/verify',
       { method: 'POST', body: { phone, code } },
+    )
+    await saveTokens(result.accessToken, result.refreshToken)
+    set({
+      status: 'signed-in',
+      user: result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    })
+  },
+
+  async signInWithGoogle() {
+    const idToken = await signInWithGoogleNative()
+    if (!idToken) return // annulé par l'utilisateur — pas d'erreur à afficher
+
+    const result = await apiFetch<{ accessToken: string; refreshToken: string; user: User }>(
+      '/auth/google',
+      { method: 'POST', body: { idToken } },
     )
     await saveTokens(result.accessToken, result.refreshToken)
     set({

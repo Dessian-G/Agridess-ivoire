@@ -13,7 +13,7 @@ export async function notifyUser(userId: string, title: string, body: string): P
   if (user.pushToken) {
     tasks.push(sendPushNotification(user.pushToken, title, body).catch(() => undefined))
   }
-  if (user.whatsappApiKey) {
+  if (user.whatsappApiKey && user.phone) {
     tasks.push(sendWhatsAppMessage(user.phone, user.whatsappApiKey, `${title}\n${body}`).catch(() => undefined))
   }
   await Promise.all(tasks)

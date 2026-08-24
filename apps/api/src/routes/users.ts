@@ -26,7 +26,23 @@ usersRouter.patch('/me', async (req, res) => {
     return
   }
 
-  const user = await User.findByIdAndUpdate(req.userId, parsed.data, { new: true })
+  let user
+  try {
+    user = await User.findByIdAndUpdate(req.userId, parsed.data, { new: true })
+  } catch (err) {
+    // `phone` optionnel + index unique sparse (voir models/user.ts) : un
+    // compte Google qui complète son profil peut entrer un numéro déjà pris
+    // par un autre compte (OTP ou Google) — E11000 attendu ici, pas un bug.
+    if (err instanceof Error && 'code' in err && err.code === 11000) {
+      res.status(409).json({ error: 'Ce numéro de téléphone est déjà utilisé par un autre compte' })
+      return
+    }
+    // Pas de middleware d'erreur global dans cette API (Express 4 ne
+    // rattrape pas les rejets async) : on répond ici plutôt que de laisser
+    // la requête pendre indéfiniment.
+    res.status(500).json({ error: 'Erreur serveur' })
+    return
+  }
   if (!user) {
     res.status(404).json({ error: 'Utilisateur introuvable' })
     return

@@ -18,6 +18,7 @@ export function serializeUser(doc: HydratedDocument<UserDoc>) {
     id: doc._id.toString(),
     fullName: doc.fullName,
     phone: doc.phone,
+    email: doc.email,
     role: doc.role,
     region: doc.region,
     city: doc.city,

@@ -52,7 +52,7 @@ export function UsersPanel() {
           {users.map((u) => (
             <tr key={u.id} className="border-b border-slate-100">
               <td className="px-4 py-3">{u.fullName ?? '—'}</td>
-              <td className="px-4 py-3">{u.phone}</td>
+              <td className="px-4 py-3">{u.phone ?? '—'}</td>
               <td className="px-4 py-3">{u.role ?? '—'}</td>
               <td className="px-4 py-3">{u.region ?? '—'}</td>
               <td className="px-4 py-3">{u.verified ? 'Oui' : 'Non'}</td>

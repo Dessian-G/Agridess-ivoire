@@ -32,7 +32,12 @@ export default function Index() {
       )
     }
 
-    if (!user?.fullName) {
+    // `role` (pas `fullName`) est le bon signal de profil incomplet : les deux
+    // flux de connexion créent un compte bare, mais un compte Google arrive
+    // déjà avec `fullName` (fourni par Google) sans `role`/`region`/`city`
+    // (voir routes/auth.ts côté API) — `role` n'est jamais renseigné avant
+    // ce PATCH /users/me, quel que soit le flux.
+    if (!user?.role) {
       return <CompleteProfile />
     }
 

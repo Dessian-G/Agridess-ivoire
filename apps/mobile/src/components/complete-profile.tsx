@@ -11,23 +11,37 @@ const ROLE_OPTIONS: { label: string; value: SelfServiceRole }[] = [
   { label: 'Coopérative', value: 'coop' },
 ]
 
+// +225 suivi de 10 chiffres (voir phoneSchema dans @agridess/shared).
+const PHONE_REGEX = /^\+225\d{10}$/
+
 export function CompleteProfile() {
+  const user = useAuthStore((s) => s.user)
   const completeProfile = useAuthStore((s) => s.completeProfile)
-  const [fullName, setFullName] = useState('')
+  // Un compte Google arrive déjà avec `fullName` (fourni par Google) mais
+  // jamais de `phone` — inverse d'un compte OTP. On préremplit ce qu'on a
+  // et on ne redemande le téléphone que s'il manque vraiment.
+  const [fullName, setFullName] = useState(user?.fullName ?? '')
   const [role, setRole] = useState<SelfServiceRole | null>(null)
   const [region, setRegion] = useState<string | null>(null)
   const [city, setCity] = useState('')
+  const [phone, setPhone] = useState('+225')
+  const needsPhone = !user?.phone
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const canSubmit = fullName.trim().length > 0 && role && region && city.trim().length > 0
+  const canSubmit =
+    fullName.trim().length > 0 &&
+    role &&
+    region &&
+    city.trim().length > 0 &&
+    (!needsPhone || PHONE_REGEX.test(phone))
 
   async function handleSubmit() {
     if (!role || !region) return
     setSubmitting(true)
     setError(null)
     try {
-      await completeProfile({ fullName, role, region, city })
+      await completeProfile({ fullName, role, region, city, ...(needsPhone ? { phone } : {}) })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Connexion impossible — réessaie.')
     } finally {
@@ -47,6 +61,19 @@ export function CompleteProfile() {
           className="rounded-xl border border-slate-300 px-4 py-3 text-base"
         />
       </View>
+
+      {needsPhone && (
+        <View>
+          <Text className="mb-1 text-sm font-medium text-slate-700">Numéro de téléphone</Text>
+          <TextInput
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            placeholder="+225XXXXXXXXXX"
+            className="rounded-xl border border-slate-300 px-4 py-3 text-base"
+          />
+        </View>
+      )}
 
       <SelectField label="Tu es…" value={role} options={ROLE_OPTIONS} onChange={(v) => setRole(v as SelfServiceRole)} />
 
