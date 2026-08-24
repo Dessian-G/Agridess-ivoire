@@ -87,7 +87,11 @@ authRouter.post('/google', async (req, res) => {
   let payload
   try {
     payload = await verifyGoogleIdToken(parsed.data.idToken)
-  } catch {
+  } catch (err) {
+    // Loggé côté serveur (pas renvoyé au client) : la cause exacte d'un
+    // échec de vérification Google (audience, signature, config manquante)
+    // ne doit jamais fuiter dans la réponse HTTP.
+    console.error('Échec de vérification du jeton Google :', err)
     res.status(401).json({ error: 'Connexion Google impossible — réessaie.' })
     return
   }
